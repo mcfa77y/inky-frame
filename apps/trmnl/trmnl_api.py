@@ -1,6 +1,7 @@
 import gc
 from urllib import urequest  # type: ignore[attr-defined]
 
+import ujson
 import urequests
 
 from core.logger import Logger
