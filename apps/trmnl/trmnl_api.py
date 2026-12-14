@@ -76,6 +76,31 @@ class TRMNLApi:
         except Exception as e:
             self.logger.error(f"Failed to query TRMNL Display API: {e}")
             return None
+    def post_log(self, entries: list, extra_headers: dict | None = None) -> bool:
+        """POST device logs to /api/log ({"logs": [...]}). Returns True on any 2xx."""
+        url = f"{self.base_url}/api/log"
+        headers = {
+            "Host": self.host,
+            "User-Agent": f"TRMNL/{self.fw_version} (inky_frame_7_3)",
+            "ID": self.device_id,
+            "Access-Token": self.api_key,
+            "FW-Version": self.fw_version,
+            "Model": "inky_frame_7_3",
+            "Content-Type": "application/json",
+        }
+        if extra_headers:
+            headers.update(extra_headers)
+        try:
+            self.logger.info(f"Posting {len(entries)} device log(s) to {url}")
+            resp = urequests.post(url, headers=headers, data=ujson.dumps({"logs": entries}))
+            ok = 200 <= resp.status_code < 300
+            if not ok:
+                self.logger.error(f"POST /api/log rejected: HTTP {resp.status_code}")
+            resp.close()
+            return ok
+        except Exception as e:
+            self.logger.error(f"Failed to POST device logs (retry next wake): {e}")
+            return False
 
     def normalize_image_url(self, image_url: str) -> str:
         """Ensure image URL includes scheme, host, and port matching base_url if omitted."""

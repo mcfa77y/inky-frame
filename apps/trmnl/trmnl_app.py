@@ -4,6 +4,7 @@ from core.inky_app_base import InkyAppBase
 
 from .trmnl_api import FW_VERSION, TRMNLApi
 from .trmnl_renderer import render_image_file
+from .trmnl_log import DeviceLogBuffer, TeeLogger
 from .trmnl_view import render_setup_screen
 
 # Try loading TRMNL settings from secrets.py if present
@@ -59,6 +60,8 @@ class TRMNLApp(InkyAppBase):
         device_id: str | None = None,
     ):
         super().__init__()
+        self.device_log = DeviceLogBuffer()
+        self.logger = TeeLogger(self.logger, self.device_log)
         raw_base = TRMNL_BASE_URL if base_url is None else base_url
         self.base_url = (raw_base or "http://byos.local").rstrip("/")
         self.device_id = (TRMNL_DEVICE_ID if device_id is None else device_id) or _resolve_device_mac()
@@ -136,6 +139,13 @@ class TRMNLApp(InkyAppBase):
         return False
 
     def update(self, advance_playlist: bool = True):
+        """Fetch next (or current) screen; always flush persisted device logs."""
+        try:
+            self._update(advance_playlist)
+        finally:
+            self.device_log.upload(self.api, refresh_rate=self.refresh_rate)
+
+    def _update(self, advance_playlist: bool = True):
         """Fetch next (or current) screen from TRMNL API or request setup."""
         if not self._handle_setup_provisioning():
             return
